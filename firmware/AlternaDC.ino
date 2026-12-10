@@ -3,6 +3,7 @@
  * Original project attribution: tipih/12VBatteryMonitor (see LICENSE).
  */
 #include <Arduino.h>
+#include <esp_system.h>
 #include <Wire.h>
 #include <WiFi.h>
 #include <WebServer.h>
@@ -70,16 +71,17 @@ bool readChannel(Channel &ch) {
 void beep(uint16_t frequency, uint16_t duration) { if (!muted) { ledcWriteTone(0, frequency); delay(duration); ledcWriteTone(0, 0); } }
 void bootChime() { beep(880, 100); delay(70); beep(1320, 150); }
 void updateLightsAndAlerts() {
-  const float v = max(mainChannel.voltage, secondaryChannel.voltage);
-  if (!mainChannel.online || !secondaryChannel.online) alertMessage = "Fallo independiente en un canal";
-  else if (v < 12.7f) alertMessage = "Voltaje bajo: luces extras apagadas";
-  else if (v < 13.8f) alertMessage = "Carga media: solo luces esenciales";
+  const bool sensorsReady = mainChannel.online && secondaryChannel.online;
+  const float lowestVoltage = min(mainChannel.voltage, secondaryChannel.voltage);
+  if (!sensorsReady) alertMessage = "Fallo independiente en un canal";
+  else if (lowestVoltage < 12.7f) alertMessage = "Voltaje bajo: luces extras apagadas";
+  else if (lowestVoltage < 13.8f) alertMessage = "Carga media: solo luces esenciales";
   else alertMessage = "Carga plena: luces extras disponibles";
-  bool automatic = v > 13.8f;
+  const bool automatic = sensorsReady && lowestVoltage > 13.8f;
   lightsOn = lightMode == LIGHT_ON || (lightMode == LIGHT_AUTO && automatic);
   digitalWrite(Config::RELAY_PIN, lightsOn ? HIGH : LOW);
-  if (v > 13.8f && automatic && millis() - lastLowAlert > Config::LOW_ALERT_MS) { beep(1760, 100); delay(80); beep(1760, 100); lastLowAlert = millis(); }
-  if (v < 12.7f && millis() - lastLowAlert > Config::LOW_ALERT_MS) { beep(440, 250); lastLowAlert = millis(); }
+  if (sensorsReady && lowestVoltage > 13.8f && automatic && millis() - lastLowAlert > Config::LOW_ALERT_MS) { beep(1760, 100); delay(80); beep(1760, 100); lastLowAlert = millis(); }
+  if (sensorsReady && lowestVoltage < 12.7f && millis() - lastLowAlert > Config::LOW_ALERT_MS) { beep(440, 250); lastLowAlert = millis(); }
 }
 String lightModeName() { return lightMode == LIGHT_AUTO ? "auto" : lightMode == LIGHT_ON ? "on" : "off"; }
 void sendFile(const char* path, const char* type) { if (!LittleFS.exists(path)) { server.send(404, "text/plain", "Archivo no encontrado"); return; } File f = LittleFS.open(path, "r"); server.streamFile(f, type); f.close(); }
@@ -93,15 +95,37 @@ void setupServer() {
   server.on("/", HTTP_GET, [](){ sendFile("/index.html", "text/html; charset=utf-8"); });
   server.on("/style.css", HTTP_GET, [](){ sendFile("/style.css", "text/css"); });
   server.on("/app.js", HTTP_GET, [](){ sendFile("/app.js", "application/javascript"); });
+  server.on("/logo_alternadc.png", HTTP_GET, [](){ sendFile("/logo_alternadc.png", "image/png"); });
+  server.on("/tablero_vivo.jpg", HTTP_GET, [](){ sendFile("/tablero_vivo.jpg", "image/jpeg"); });
   server.on("/api/data", HTTP_GET, handleData); server.on("/api/lights", HTTP_POST, handleLight);
   server.on("/api/mute", HTTP_POST, [](){ muted = !muted; server.send(200, "application/json", String("{\"muted\":") + (muted ? "true}" : "false}")); });
   server.onNotFound([](){ server.send(404, "text/plain", "No encontrado"); }); server.begin();
+}
+String generateAccessPointPassword() {
+  static constexpr char HEX[] = "0123456789ABCDEF";
+  String password;
+  password.reserve(32);
+  for (uint8_t i = 0; i < 16; ++i) {
+    const uint8_t value = static_cast<uint8_t>(esp_random());
+    password += HEX[value >> 4];
+    password += HEX[value & 0x0F];
+  }
+  return password;
 }
 void setup() {
   Serial.begin(115200); pinMode(Config::RELAY_PIN, OUTPUT); digitalWrite(Config::RELAY_PIN, LOW); ledcSetup(0, 2000, 8); ledcAttachPin(Config::BUZZER_PIN, 0);
   Wire.begin(Config::SDA_PIN, Config::SCL_PIN); initINA226(mainChannel); initINA226(secondaryChannel);
   if (!LittleFS.begin(true)) Serial.println("LittleFS no disponible");
-  WiFi.mode(WIFI_AP); WiFi.softAP("AlternaDC", "alternadc"); setupServer(); bootChime();
+  String apPassword = generateAccessPointPassword();
+  WiFi.mode(WIFI_AP);
+  if (WiFi.softAP("AlternaDC", apPassword.c_str())) {
+    Serial.println("Punto de acceso: AlternaDC");
+    Serial.println("Clave temporal (solo monitor serie):");
+    Serial.println(apPassword);
+  } else {
+    Serial.println("No se pudo iniciar el punto de acceso");
+  }
+  setupServer(); bootChime();
   Serial.println("AlternaDC activo en http://192.168.4.1");
 }
 void loop() { server.handleClient(); if (millis() - lastSample >= Config::SAMPLE_MS) { lastSample = millis(); readChannel(mainChannel); readChannel(secondaryChannel); updateLightsAndAlerts(); } }

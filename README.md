@@ -64,7 +64,7 @@ pio run -t uploadfs
 pio device monitor -b 115200
 ```
 
-La orden `uploadfs` es necesaria para copiar `data/` (la interfaz web) a LittleFS. Después del arranque, el ESP32 crea el punto de acceso `AlternaDC` con contraseña `alternadc` y sirve el tablero en `192.168.4.1`.
+La orden `uploadfs` es necesaria para copiar `data/` (la interfaz web) a LittleFS. Después del arranque, el ESP32 crea el punto de acceso `AlternaDC` con una contraseña aleatoria nueva en cada inicio; consúltala en el monitor serie a 115200 baudios y vuelve a conectarte después de cada reinicio. La contraseña anterior estaba publicada, así que debe considerarse comprometida. El tablero se sirve en `192.168.4.1`.
 
 ## Estructura del repositorio
 
