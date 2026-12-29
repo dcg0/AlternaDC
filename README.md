@@ -1,4 +1,3 @@
-https://mmesudo.github.io/ROJO-INSTALACIONES-/
 <p align="center">
   <a href="https://github.com/dcg0/AlternaDC/actions/workflows/security.yml"><img src="https://github.com/dcg0/AlternaDC/actions/workflows/security.yml/badge.svg" alt="Security checks"></a>
   <a href="https://github.com/dcg0/AlternaDC/blob/main/SECURITY.md"><img src="https://img.shields.io/badge/Security-SECURITY.md-157a53?logo=github" alt="Security policy"></a>
