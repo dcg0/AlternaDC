@@ -100,3 +100,4 @@ Las fotografías incluidas muestran el ESP32 Dev Kit, los módulos INA226, los s
 AlternaDC es una adaptación enfocada en doble canal del proyecto original [12VBatteryMonitor](https://github.com/tipih/12VBatteryMonitor), conservando su licencia y atribución en [LICENSE](LICENSE). Repositorio oficial: [github.com/dcg0/AlternaDC](https://github.com/dcg0/AlternaDC).
 
 © 2026 DC Laboratory.
+> **Nota:** el `.gitignore` de este repositorio sigue el estándar universal de DC-LAB, adaptado a este proyecto conservando sus reglas específicas.
